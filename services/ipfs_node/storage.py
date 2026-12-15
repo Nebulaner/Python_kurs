@@ -1,5 +1,3 @@
-"""Интерфейсы хранилища и реализации: in-memory и Postgres."""
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
