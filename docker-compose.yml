@@ -5,6 +5,8 @@ services:
       POSTGRES_USER: ipfs
       POSTGRES_PASSWORD: ipfs
       POSTGRES_DB: ipfs
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata-1:/var/lib/postgresql/data
     healthcheck:

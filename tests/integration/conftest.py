@@ -7,9 +7,10 @@ from ipfs_node import db as _db
 
 TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL",
-    "postgresql+psycopg://ipfs:ipfs@localhost:5432/ipfs",
+    "postgresql+psycopg://postgres:ChgSQL(0201)@localhost:5432/postgres",
 )
 
+print("TEST_DB_URL =", TEST_DB_URL)
 
 @pytest.fixture(scope="session")
 def pg_engine():
