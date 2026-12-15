@@ -1,0 +1,8 @@
+pyproject.toml
+services/ipfs_mini.egg-info/PKG-INFO
+services/ipfs_mini.egg-info/SOURCES.txt
+services/ipfs_mini.egg-info/dependency_links.txt
+services/ipfs_mini.egg-info/requires.txt
+services/ipfs_mini.egg-info/top_level.txt
+services/ipfs_node/config.py
+services/ipfs_node/core.py
