@@ -1,9 +1,3 @@
-"""HTTP-клиент к напарникам по IPFS_PEER / PEERS.
-
-Возвращает None при недоступности или 404 — вызывающий код решает,
-что отдать клиенту (404 в любом случае).
-"""
-
 from __future__ import annotations
 
 import logging

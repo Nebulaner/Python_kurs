@@ -1,8 +1,3 @@
-"""FastAPI-приложение мини-IPFS-ноды.
-
-Этап 4: репликация через IPFS_PEER / PEERS + кэширование блоков/манифестов.
-"""
-
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -80,7 +75,6 @@ def get_manifest_store() -> ManifestStore:
 
 
 def _get_block_with_replication(cid: str, blocks: BlockStore) -> bytes | None:
-    """Локально -> у пира -> кэшируем локально."""
     local = blocks.get(cid)
     if local is not None:
         return local

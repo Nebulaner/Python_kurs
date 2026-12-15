@@ -1,5 +1,3 @@
-"""Чистые функции мини-IPFS: чанкование, CID, манифест, сборка."""
-
 from __future__ import annotations
 
 import hashlib
