@@ -10,10 +10,8 @@ def test_block_put_get():
     store = PostgresBlockStore()
     data = b"hello block"
     cid = cid_of(data)
-
     assert store.has(cid) is False
     assert store.get(cid) is None
-
     store.put(cid, data)
     assert store.has(cid) is True
     assert store.get(cid) == data
@@ -45,12 +43,10 @@ def test_full_roundtrip_through_postgres():
     manifests = PostgresManifestStore()
     payload = bytes(range(256)) * 10
     manifest, pairs = build_manifest("big.bin", payload, chunk_size=500)
-
     for cid, chunk in pairs:
         blocks.put(cid, chunk)
     m_cid = "f" * 64
     manifests.put(m_cid, manifest)
-
     restored = manifests.get(m_cid)
     assert restored == manifest
     assembled = b"".join(blocks.get(c) for c in restored.chunks)

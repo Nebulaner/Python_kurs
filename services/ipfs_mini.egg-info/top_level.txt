@@ -1,1 +1,1 @@
-ipfs_node
+ipfs-node

@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 class UploadResponse(BaseModel):
     cid: str = Field(..., description="CID манифеста (хэш его канонического JSON)")
     filename: str
-    size: int = Field(..., description="Размер исходного файла в байтах")
+    size: int
     chunk_size: int
-    chunks: list[str] = Field(..., description="CID чанков в порядке сборки")
+    chunks: list[str]
 
 
 class ManifestResponse(BaseModel):
@@ -21,3 +21,9 @@ class ManifestResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+
+
+class PeersResponse(BaseModel):
+    node_id: str
+    configured: list[str]
+    alive: list[str]

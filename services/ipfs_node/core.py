@@ -1,8 +1,4 @@
-"""Чистые функции мини-IPFS: чанкование, CID, манифест, сборка.
-
-Никаких обращений к сети или БД — только bytes in / bytes out.
-Именно поэтому их легко покрыть юнит-тестами.
-"""
+"""Чистые функции мини-IPFS: чанкование, CID, манифест, сборка."""
 
 from __future__ import annotations
 
@@ -23,10 +19,6 @@ class Manifest:
     chunks: list[str]
 
     def to_canonical_json(self) -> bytes:
-        """Каноническая сериализация: одинаковая на всех нодах.
-
-        sort_keys + компактные разделители -> CID манифеста стабилен.
-        """
         payload = {
             "version": self.version,
             "filename": self.filename,
@@ -54,16 +46,10 @@ class Manifest:
 
 
 def cid_of(data: bytes) -> str:
-    """CID = sha256 в hex. 64 символа, детерминированно."""
     return hashlib.sha256(data).hexdigest()
 
 
 def chunk_bytes(data: bytes, chunk_size: int) -> list[bytes]:
-    """Режет данные на чанки фиксированного размера.
-
-    Последний чанк может быть короче. Пустые данные -> пустой список
-    (файл нулевого размера — валидный кейс, манифест с chunks=[]).
-    """
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive")
     return [data[i : i + chunk_size] for i in range(0, len(data), chunk_size)]
@@ -72,7 +58,6 @@ def chunk_bytes(data: bytes, chunk_size: int) -> list[bytes]:
 def build_manifest(
     filename: str, data: bytes, chunk_size: int
 ) -> tuple[Manifest, list[tuple[str, bytes]]]:
-    """Возвращает манифест и список (cid, chunk_bytes) в правильном порядке."""
     chunks = chunk_bytes(data, chunk_size)
     blocks = [(cid_of(chunk), chunk) for chunk in chunks]
     manifest = Manifest(
@@ -86,19 +71,10 @@ def build_manifest(
 
 
 def manifest_cid(manifest: Manifest) -> str:
-    """CID манифеста = хэш его канонического JSON."""
     return cid_of(manifest.to_canonical_json())
 
 
-def assemble(
-    manifest: Manifest,
-    get_block: Callable[[str], bytes],
-) -> bytes:
-    """Собирает файл из манифеста, запрашивая блоки через get_block.
-
-    get_block — любая функция cid -> bytes (локальная БД, пир, кэш).
-    Если блока нет, get_block сам бросает исключение — здесь не глотаем.
-    """
+def assemble(manifest: Manifest, get_block: Callable[[str], bytes]) -> bytes:
     parts: Iterable[bytes] = (get_block(cid) for cid in manifest.chunks)
     result = b"".join(parts)
     if len(result) != manifest.size:

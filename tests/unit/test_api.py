@@ -7,9 +7,10 @@ from ipfs_node.main import app, _block_store, _manifest_store
 
 @pytest.fixture(autouse=True)
 def clean_stores(monkeypatch):
-    """Каждый тест — с чистого хранилища и с чанком 4 байта."""
     monkeypatch.setenv("CHUNK_SIZE", "4")
     monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("IPFS_PEER", "")
+    monkeypatch.setenv("PEERS", "")
     get_settings.cache_clear()
     _block_store._data.clear()
     _manifest_store._data.clear()
@@ -38,9 +39,7 @@ def test_upload_and_download_roundtrip(client):
     assert body["size"] == len(payload)
     assert body["chunk_size"] == 4
     assert len(body["chunks"]) == 3
-    cid = body["cid"]
-
-    r2 = client.get(f"/files/{cid}")
+    r2 = client.get(f"/files/{body['cid']}")
     assert r2.status_code == 200
     assert r2.content == payload
 
@@ -48,7 +47,6 @@ def test_upload_and_download_roundtrip(client):
 def test_manifest_endpoint(client):
     payload = b"hello world"
     upload = client.put("/files", files={"file": ("f.bin", payload)}).json()
-
     r = client.get(f"/manifests/{upload['cid']}")
     assert r.status_code == 200
     m = r.json()
@@ -60,7 +58,6 @@ def test_manifest_endpoint(client):
 def test_block_endpoint(client):
     payload = b"AAAABBBB"
     upload = client.put("/files", files={"file": ("f.bin", payload)}).json()
-
     r = client.get(f"/blocks/{upload['chunks'][0]}")
     assert r.status_code == 200
     assert r.content == b"AAAA"
@@ -86,7 +83,6 @@ def test_upload_empty_file(client):
     body = r.json()
     assert body["size"] == 0
     assert body["chunks"] == []
-
     r2 = client.get(f"/files/{body['cid']}")
     assert r2.status_code == 200
     assert r2.content == b""

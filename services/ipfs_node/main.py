@@ -1,6 +1,6 @@
 """FastAPI-приложение мини-IPFS-ноды.
 
-Этап 3: хранилище выбирается по DATABASE_URL (Postgres или in-memory).
+Этап 4: репликация через IPFS_PEER / PEERS + кэширование блоков/манифестов.
 """
 
 from __future__ import annotations
@@ -11,8 +11,15 @@ from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
 
 from . import db as _db
 from .config import get_settings
-from .core import assemble, build_manifest, manifest_cid
-from .schemas import ErrorResponse, ManifestResponse, UploadResponse
+from .core import Manifest, assemble, build_manifest, manifest_cid
+from .peer import PeerClient
+from .registry import PeerRegistry
+from .schemas import (
+    ErrorResponse,
+    ManifestResponse,
+    PeersResponse,
+    UploadResponse,
+)
 from .storage import (
     BlockStore,
     InMemoryBlockStore,
@@ -21,6 +28,9 @@ from .storage import (
     PostgresBlockStore,
     PostgresManifestStore,
 )
+
+_peer_client: PeerClient = PeerClient([])
+_registry: PeerRegistry = PeerRegistry([])
 
 
 def _build_stores() -> tuple[BlockStore, ManifestStore]:
@@ -33,18 +43,26 @@ def _build_stores() -> tuple[BlockStore, ManifestStore]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _block_store, _manifest_store
+    global _block_store, _manifest_store, _peer_client, _registry
+    settings = get_settings()
+
     _block_store, _manifest_store = _build_stores()
-    yield
-    _db.dispose_db()
+    _peer_client = PeerClient(settings.peer_list, timeout=settings.peer_timeout)
+    _registry = PeerRegistry(settings.peer_list, timeout=min(2.0, settings.peer_timeout))
+    _registry.start()
+    try:
+        yield
+    finally:
+        _registry.stop()
+        _db.dispose_db()
 
 
 app = FastAPI(
     title="ipfs-node",
-    version="0.1.0",
+    version="0.2.0",
     description=(
         "Упрощённый узел мини-IPFS: приём файла, разбиение на чанки, "
-        "выдача блоков и манифестов."
+        "выдача блоков и манифестов, репликация по HTTP через IPFS_PEER/PEERS."
     ),
     lifespan=lifespan,
 )
@@ -61,9 +79,43 @@ def get_manifest_store() -> ManifestStore:
     return _manifest_store
 
 
+def _get_block_with_replication(cid: str, blocks: BlockStore) -> bytes | None:
+    """Локально -> у пира -> кэшируем локально."""
+    local = blocks.get(cid)
+    if local is not None:
+        return local
+    remote = _peer_client.fetch_block(cid)
+    if remote is not None:
+        blocks.put(cid, remote)
+        return remote
+    return None
+
+
+def _get_manifest_with_replication(cid: str, manifests: ManifestStore) -> Manifest | None:
+    local = manifests.get(cid)
+    if local is not None:
+        return local
+    remote = _peer_client.fetch_manifest(cid)
+    if remote is not None:
+        manifest = Manifest.from_dict(remote)
+        manifests.put(cid, manifest)
+        return manifest
+    return None
+
+
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/peers", response_model=PeersResponse, tags=["system"])
+def peers() -> PeersResponse:
+    settings = get_settings()
+    return PeersResponse(
+        node_id=settings.node_id,
+        configured=_registry.all_known,
+        alive=_registry.alive,
+    )
 
 
 @app.put(
@@ -80,7 +132,6 @@ async def upload_file(
 ) -> UploadResponse:
     data = await file.read()
     filename = file.filename or "unnamed"
-
     settings = get_settings()
     try:
         manifest, chunk_pairs = build_manifest(filename, data, settings.chunk_size)
@@ -104,7 +155,7 @@ async def upload_file(
 @app.get(
     "/files/{cid}",
     tags=["files"],
-    summary="Скачать файл по CID манифеста",
+    summary="Скачать файл по CID манифеста (с репликацией)",
     responses={404: {"model": ErrorResponse}},
 )
 def download_file(
@@ -112,12 +163,12 @@ def download_file(
     blocks: BlockStore = Depends(get_block_store),
     manifests: ManifestStore = Depends(get_manifest_store),
 ) -> Response:
-    manifest = manifests.get(cid)
+    manifest = _get_manifest_with_replication(cid, manifests)
     if manifest is None:
         raise HTTPException(status_code=404, detail=f"manifest {cid} not found")
 
     def get_block(block_cid: str) -> bytes:
-        chunk = blocks.get(block_cid)
+        chunk = _get_block_with_replication(block_cid, blocks)
         if chunk is None:
             raise HTTPException(status_code=404, detail=f"block {block_cid} not found")
         return chunk
@@ -141,14 +192,14 @@ def download_file(
     "/manifests/{cid}",
     response_model=ManifestResponse,
     tags=["manifests"],
-    summary="Получить манифест по CID",
+    summary="Получить манифест по CID (с репликацией)",
     responses={404: {"model": ErrorResponse}},
 )
 def get_manifest(
     cid: str,
     manifests: ManifestStore = Depends(get_manifest_store),
 ) -> ManifestResponse:
-    manifest = manifests.get(cid)
+    manifest = _get_manifest_with_replication(cid, manifests)
     if manifest is None:
         raise HTTPException(status_code=404, detail=f"manifest {cid} not found")
     return ManifestResponse(
@@ -163,14 +214,14 @@ def get_manifest(
 @app.get(
     "/blocks/{cid}",
     tags=["blocks"],
-    summary="Получить один блок по CID",
+    summary="Получить один блок по CID (с репликацией)",
     responses={404: {"model": ErrorResponse}},
 )
 def get_block(
     cid: str,
     blocks: BlockStore = Depends(get_block_store),
 ) -> Response:
-    data = blocks.get(cid)
+    data = _get_block_with_replication(cid, blocks)
     if data is None:
         raise HTTPException(status_code=404, detail=f"block {cid} not found")
     return Response(content=data, media_type="application/octet-stream")

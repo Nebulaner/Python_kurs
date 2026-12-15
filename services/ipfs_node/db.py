@@ -1,9 +1,4 @@
-"""SQLAlchemy-модели и управление движком.
-
-Таблицы:
-  blocks    — чанки: cid (PK), data (BYTEA), size, created_at
-  manifests — манифесты: cid (PK), body (JSONB), created_at
-"""
+"""SQLAlchemy-модели и управление движком."""
 
 from __future__ import annotations
 
@@ -48,7 +43,6 @@ _SessionLocal = None
 
 
 def init_db(database_url: str):
-    """Создаёт движок и таблицы (идемпотентно)."""
     global _engine, _SessionLocal
     _engine = create_engine(database_url, pool_pre_ping=True, future=True)
     _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False, future=True)

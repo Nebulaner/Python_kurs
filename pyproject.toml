@@ -28,7 +28,7 @@ filterwarnings = [
     "ignore:Using `httpx` with `starlette.testclient`:DeprecationWarning",
 ]
 markers = [
-    "integration: requires running Postgres (docker compose up -d postgres)",
+    "integration: requires running Postgres or docker compose",
 ]
 
 [tool.setuptools.packages.find]
