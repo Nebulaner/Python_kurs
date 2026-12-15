@@ -6,10 +6,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    chunk_size: int = 1024 * 1024          # 1 MB
-    ipfs_peer: str | None = None           # основной напарник
-    peers: str = ""                        # список через запятую (доп. задание 2)
-    database_url: str = ""                 # пусто -> in-memory
+    chunk_size: int = 1024 * 1024
+    ipfs_peer: str | None = None
+    peers: str = ""
+    database_url: str = ""
     peer_timeout: float = 5.0
     node_id: str = "ipfs-node"
 
