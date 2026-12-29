@@ -1,31 +1,21 @@
-"""Генерация файла для загрузки: PNG с градиентом и случайными фигурами."""
-
 from __future__ import annotations
 
-import io
 import random
+import string
 
-from PIL import Image, ImageDraw
+TARGET_SIZE = 8 * 1024 * 1024
+
+_ALPHABET = string.ascii_letters + string.digits + " "
 
 
-def generate_png(width: int = 256, height: int = 256) -> bytes:
-    img = Image.new("RGB", (width, height))
-    px = img.load()
-    for y in range(height):
-        for x in range(width):
-            px[x, y] = (x % 256, y % 256, (x + y) % 256)
-    draw = ImageDraw.Draw(img)
-    for _ in range(10):
-        x1 = random.randint(0, width)
-        y1 = random.randint(0, height)
-        x2 = random.randint(0, width)
-        y2 = random.randint(0, height)
-        color = (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255))
-        draw.rectangle(
-            [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)],
-            outline=color,
-            width=3,
-        )
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
+def generate_txt(target_size: int = TARGET_SIZE) -> bytes:
+    parts: list[str] = []
+    total = 0
+    i = 0
+    while total < target_size:
+        length = random.randint(20, 80)
+        line = f"{i:06d}: " + "".join(random.choices(_ALPHABET, k=length)) + "\n"
+        parts.append(line)
+        total += len(line)
+        i += 1
+    return "".join(parts).encode("utf-8")

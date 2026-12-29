@@ -10,7 +10,6 @@ dependencies = [
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.4",
-    "pillow>=10.4",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +24,7 @@ addopts = "-q"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
-    "ignore:Using `httpx` with `starlette.testclient`:DeprecationWarning",
+    "ignore",
 ]
 markers = [
     "integration: requires running Postgres or docker compose",
